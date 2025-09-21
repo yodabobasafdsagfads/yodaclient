@@ -18,8 +18,11 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.nuker.mode
 
+import net.ccbluex.liquidbounce.config.types.Choice
+import net.ccbluex.liquidbounce.config.types.ChoiceConfigurable
 import net.ccbluex.liquidbounce.config.types.nesting.Choice
 import net.ccbluex.liquidbounce.config.types.nesting.ChoiceConfigurable
+import net.ccbluex.liquidbounce.event.events.BlockBreakingProgressEvent
 import net.ccbluex.liquidbounce.event.events.CancelBlockBreakingEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
@@ -47,6 +50,7 @@ import kotlin.math.max
 object LegitNukerMode : Choice("Legit") {
 
     private var currentTarget: BlockPos? = null
+    private var ourBreakingEvent = false
 
     override val parent: ChoiceConfigurable<Choice>
         get() = mode
@@ -109,8 +113,10 @@ object LegitNukerMode : Choice("Legit") {
             return@tickHandler
         }
 
+        ourBreakingEvent = true
         doBreak(rayTraceResult, forceImmediateBreak)
         wasTarget = currentTarget
+        ourBreakingEvent = false
     }
 
     @Suppress("unused")
@@ -118,6 +124,13 @@ object LegitNukerMode : Choice("Legit") {
         if (currentTarget != null && !ModulePacketMine.running) {
             event.cancelEvent()
         }
+    }
+
+    // Shitty hack to fix left clicking doubling break speed
+    // There should really be a block breaking manager
+    @Suppress("unused")
+    private val blockBreakingHandler = handler<BlockBreakingProgressEvent> { event ->
+        if (!ourBreakingEvent) event.cancelEvent()
     }
 
     /**
