@@ -88,7 +88,7 @@ internal object FlyEnderpearl : Choice("Enderpearl") {
 
                 threwPearl = true
             }
-        } else if (!threwPearl && canFly) {
+        } else if (!threwPearl) {
             player.velocity = player.velocity.withStrafe(speed = speed.toDouble())
             player.velocity.y = when {
                 mc.options.jumpKey.isPressed -> speed.toDouble()

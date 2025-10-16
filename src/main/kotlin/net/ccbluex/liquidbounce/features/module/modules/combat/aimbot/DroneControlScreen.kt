@@ -35,13 +35,13 @@ private const val ZOOM_STEP_BASE = 1.25
 @Suppress("detekt.TooManyFunctions")
 class DroneControlScreen : Screen("BowAimbot Control Panel".asText()) {
 
-    var cameraPos = player.eyePos.add(0.0, 10.0, 0.0)
+    var cameraPos: Vec3d = player.eyePos.add(0.0, 10.0, 0.0)
     var cameraRotation = Vec2f(MathHelper.wrapDegrees(player.yaw), player.pitch.coerceIn(-90.0F, 90.0F))
 
     private var focusedEntity: EntityFocusData? = null
 
     private var dragStartPos: Vector2d? = null
-    private var dragStartRottion: Vec2f = Vec2f(0.0F, 0.0F)
+    private var dragStartRotation: Vec2f = Vec2f(0.0F, 0.0F)
 
     private var zoomSteps = 0.0
 
@@ -74,7 +74,7 @@ class DroneControlScreen : Screen("BowAimbot Control Panel".asText()) {
                 )
             ).toFloat().toDegrees()
 
-        this.cameraRotation = this.dragStartRottion.add(Vec2f(-yawDelta, -pitchDelta))
+        this.cameraRotation = this.dragStartRotation.add(Vec2f(-yawDelta, -pitchDelta))
 
         return true
     }
@@ -94,7 +94,7 @@ class DroneControlScreen : Screen("BowAimbot Control Panel".asText()) {
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button == DRAG_BUTTON) {
             this.dragStartPos = Vector2d(mouseX, mouseY)
-            this.dragStartRottion = this.cameraRotation
+            this.dragStartRotation = this.cameraRotation
         }
 
         return true

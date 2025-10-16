@@ -53,6 +53,7 @@ import net.minecraft.sound.SoundEvents
 import net.minecraft.util.math.BlockPos
 import net.minecraft.util.math.Box
 import net.minecraft.util.math.Vec3d
+import java.util.concurrent.ConcurrentLinkedQueue
 
 object ModuleBacktrack : ClientModule("Backtrack", Category.COMBAT) {
 
@@ -85,8 +86,8 @@ object ModuleBacktrack : ClientModule("Backtrack", Category.COMBAT) {
         doNotIncludeAlways()
     }
 
-    val delayedPacketQueue = Queues.newConcurrentLinkedQueue<PacketSnapshot>()
-    val packetProcessQueue = Queues.newConcurrentLinkedQueue<Packet<*>>()
+    val delayedPacketQueue: ConcurrentLinkedQueue<PacketSnapshot> = Queues.newConcurrentLinkedQueue()
+    val packetProcessQueue: ConcurrentLinkedQueue<Packet<*>> = Queues.newConcurrentLinkedQueue()
 
     private val chronometer = Chronometer()
     private val trackingBufferChronometer = Chronometer()
@@ -147,12 +148,18 @@ object ModuleBacktrack : ClientModule("Backtrack", Category.COMBAT) {
         val positionPacket = packet is EntityPositionS2CPacket && packet.entityId == target?.id
         val syncPacket = packet is EntityPositionSyncS2CPacket && packet.id == target?.id
         if (entityPacket || positionPacket || syncPacket) {
-            val pos = if (packet is EntityS2CPacket) {
-                position?.withDelta(packet.deltaX.toLong(), packet.deltaY.toLong(), packet.deltaZ.toLong())
-            } else if (packet is EntityPositionS2CPacket) {
-                Vec3d(packet.change.position.x, packet.change.position.y, packet.change.position.z)
-            } else {
-                (packet as EntityPositionSyncS2CPacket).values.position()
+            val pos = when (packet) {
+                is EntityS2CPacket -> {
+                    position?.withDelta(packet.deltaX.toLong(), packet.deltaY.toLong(), packet.deltaZ.toLong())
+                }
+
+                is EntityPositionS2CPacket -> {
+                    Vec3d(packet.change.position.x, packet.change.position.y, packet.change.position.z)
+                }
+
+                else -> {
+                    (packet as EntityPositionSyncS2CPacket).values.position()
+                }
             }
 
             position?.setPos(pos)

@@ -98,7 +98,7 @@ internal object Totem : ToggleableConfigurable(ModuleOffhand, "Totem", true) {
             val ignoreElytra by boolean("IgnoreElytra", false)
 
             fun getFallDamage(): Float {
-                if (ModuleNoFall.running || !FallDamage.enabled || player.fallDistance <= 3f) {
+                if (ModuleNoFall.running || !this.enabled || player.fallDistance <= 3f) {
                     return 0f
                 }
 
@@ -223,7 +223,7 @@ internal object Totem : ToggleableConfigurable(ModuleOffhand, "Totem", true) {
                     arrayOf(pos)
                 } else {
                     // a bed consists of two blocks
-                    arrayOf(pos, (block as BedBlock).getPotentialSecondBedBlock(state, pos))
+                    arrayOf(pos, block.getPotentialSecondBedBlock(state, pos))
                 }
 
                 maxDamage = maxDamage.coerceAtLeast(

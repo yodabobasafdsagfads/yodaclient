@@ -133,7 +133,7 @@ class ChatClient {
 
                 /**
                  * This method will be called once the [Channel] was registered. After the method returns this instance
-                 * will be removed from the [ChannelPipeline] of the [Channel].
+                 * will be removed from the [io.netty.channel.ChannelPipeline] of the [Channel].
                  *
                  * @param ch            the [Channel] which was registered.
                  * @throws Exception    is thrown if an error occurs. In that case the [Channel] will be closed.
