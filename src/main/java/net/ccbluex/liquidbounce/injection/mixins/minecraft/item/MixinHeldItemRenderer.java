@@ -29,10 +29,10 @@ import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.item.HeldItemRenderer;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.item.consume.UseAction;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.Arm;
@@ -45,6 +45,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(HeldItemRenderer.class)
 public abstract class MixinHeldItemRenderer {
@@ -54,43 +55,59 @@ public abstract class MixinHeldItemRenderer {
     private MinecraftClient client;
 
     @Shadow
-    private ItemStack offHand;
-
-    @Shadow
     @Final
     private static float EQUIP_OFFSET_TRANSLATE_Y;
 
-    @Inject(method = "renderFirstPersonItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/util/math/MatrixStack;push()V", shift = At.Shift.AFTER))
-    private void hookRenderFirstPersonItem(AbstractClientPlayerEntity player, float tickDelta, float pitch, Hand hand, float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
-        if (ModuleAnimations.INSTANCE.getRunning()) {
-            var isInBothHands = Hand.MAIN_HAND == hand && item.contains(DataComponentTypes.MAP_ID) && offHand.isEmpty();
-            ModuleAnimations.MainHand mainHand = ModuleAnimations.MainHand.INSTANCE;
-            ModuleAnimations.OffHand offHand = ModuleAnimations.OffHand.INSTANCE;
-            if (isInBothHands && mainHand.getRunning() && offHand.getRunning()) {
-                liquid_bounce$applyTransformations(matrices,
-                        (mainHand.getMainHandX() + offHand.getOffHandX()) / 2f,
-                        (mainHand.getMainHandY() + offHand.getOffHandY()) / 2f,
-                        (mainHand.getMainHandItemScale() + offHand.getOffHandItemScale()) / 2f,
-                        (mainHand.getMainHandPositiveX() + offHand.getOffHandPositiveX()) / 2f,
-                        (mainHand.getMainHandPositiveY() + offHand.getOffHandPositiveY()) / 2f,
-                        (mainHand.getMainHandPositiveZ() + offHand.getOffHandPositiveZ()) / 2f
-                );
-            } else if (isInBothHands && mainHand.getRunning()) {
-                matrices.translate(0f, 0f, mainHand.getMainHandItemScale());
-            } else if (Hand.MAIN_HAND == hand && mainHand.getRunning()) {
-                liquid_bounce$applyTransformations(matrices, mainHand.getMainHandX(), mainHand.getMainHandY(), mainHand.getMainHandItemScale(), mainHand.getMainHandPositiveX(), mainHand.getMainHandPositiveY(), mainHand.getMainHandPositiveZ());
-            } else if (offHand.getRunning()) {
-                liquid_bounce$applyTransformations(matrices, offHand.getOffHandX(), offHand.getOffHandY(), offHand.getOffHandItemScale(), offHand.getOffHandPositiveX(), offHand.getOffHandPositiveY(), offHand.getOffHandPositiveZ());
-            }
+    @ModifyArgs(method = "renderFirstPersonItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/item/HeldItemRenderer;renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ModelTransformationMode;ZLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V"))
+    private void hookRenderFirstPersonItem(Args args) {
+        if (!ModuleAnimations.INSTANCE.getRunning()) return;
+
+        ItemStack item = args.get(1);
+        ModelTransformationMode mode = args.get(2);
+        MatrixStack matrices = args.get(4);
+        ModuleAnimations.HandConfigurable mainHand = ModuleAnimations.INSTANCE.getMainHand();
+        ModuleAnimations.HandConfigurable offHand = ModuleAnimations.INSTANCE.getOffHand();
+
+        // Current exceptions: Trident, crossbow
+        if (item.isOf(Items.TRIDENT) || item.isOf(Items.CROSSBOW)) return;
+
+        // Apply normal transformations
+        if (mode == ModelTransformationMode.FIRST_PERSON_RIGHT_HAND && mainHand.getRunning()) {
+            liquid_bounce$applyTransformations(matrices, mainHand.getX(), mainHand.getY(), mainHand.getZ(),
+                    mainHand.getPositiveX(), mainHand.getPositiveY(), mainHand.getPositiveZ(),
+                    mainHand.getItemScale());
+        } else if (mode == ModelTransformationMode.FIRST_PERSON_LEFT_HAND && offHand.getRunning()) {
+            liquid_bounce$applyTransformations(matrices, offHand.getX(), offHand.getY(), offHand.getZ(),
+                    offHand.getPositiveX(), offHand.getPositiveY(), offHand.getPositiveZ(),
+                    offHand.getItemScale());
+        }
+    }
+
+    @ModifyArgs(method = "renderFirstPersonItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/item/HeldItemRenderer;renderArmHoldingItem(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;IFFLnet/minecraft/util/Arm;)V"))
+    private void hookRenderFirstPersonArm(Args args) {
+        if (!ModuleAnimations.INSTANCE.getRunning()) return;
+        MatrixStack matrices = args.get(0);
+        ModuleAnimations.HandConfigurable arm = ModuleAnimations.INSTANCE.getArm();
+        /*
+         * Arm scale does not properly work
+         * so we are force-setting it as 1.
+         * You can still use arm.getZ()
+         * to get a similar scaling result
+         */
+        if (arm.getRunning()) {
+            liquid_bounce$applyTransformations(matrices, arm.getX(), arm.getY(), arm.getZ(),
+                    arm.getPositiveX(), arm.getPositiveY(), arm.getPositiveZ(),
+                    1);
         }
     }
 
     @Unique
-    private void liquid_bounce$applyTransformations(MatrixStack matrices, float translateX, float translateY, float translateZ, float rotateX, float rotateY, float rotateZ) {
-        matrices.translate(translateX, translateY, translateZ);
+    private static void liquid_bounce$applyTransformations(MatrixStack matrices, float translateX, float translateY, float translateZ, float rotateX, float rotateY, float rotateZ, float scaleXYZ) {
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(rotateX));
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(rotateY));
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(rotateZ));
+        matrices.scale(scaleXYZ, scaleXYZ, scaleXYZ);
+        matrices.translate(translateX, translateY, translateZ);
     }
 
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"), cancellable = true)
@@ -177,7 +194,7 @@ public abstract class MixinHeldItemRenderer {
     /**
      * This transformation was previously a VFP option but got now added to minecraft directly.
      * View the code that was used to disable the VFP option here:
-     * https://github.com/CCBlueX/LiquidBounce/blob/e5a0dbf5458b063d3028e69e04762b8b25b998b5/src/main/java/net/ccbluex/liquidbounce/utils/client/vfp/VfpCompatibility.java#L44
+     * <a href="https://github.com/CCBlueX/LiquidBounce/blob/e5a0dbf5458b063d3028e69e04762b8b25b998b5/src/main/java/net/ccbluex/liquidbounce/utils/client/vfp/VfpCompatibility.java#L44">...</a>
      */
     @ModifyExpressionValue(method = "renderFirstPersonItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getItem()Lnet/minecraft/item/Item;"))
     private Item preventConflictingCode(Item item) {
