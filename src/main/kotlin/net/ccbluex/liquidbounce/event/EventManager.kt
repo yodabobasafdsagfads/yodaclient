@@ -54,6 +54,7 @@ internal val ALL_EVENT_CLASSES: Array<Class<out Event>> = arrayOf(
     MouseRotationEvent::class.java,
     KeybindChangeEvent::class.java,
     KeybindIsPressedEvent::class.java,
+    KeyBindingCPSEvent::class.java,
     AttackEntityEvent::class.java,
     SessionEvent::class.java,
     ScreenEvent::class.java,
