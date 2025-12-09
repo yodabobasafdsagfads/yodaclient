@@ -35,6 +35,12 @@ internal fun Node.registerInteropFunctions() = withPath("/api/v1/client") {
     get("/window", ::getWindowInfo)
     post("/browse", ::postBrowse)
 
+    // User Functions
+    get("/user", ::getUser).apply {
+        post("/login", ::loginUser)
+        post("/logout", ::logoutUser)
+    }
+
     // OS File Functions
     post("/browsePath", ::postBrowsePath)
     post("/fileDialog", ::postFileDialog)

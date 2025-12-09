@@ -23,6 +23,9 @@ import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.api.models.auth.ClientAccount.Companion.EMPTY_ACCOUNT
 import net.ccbluex.liquidbounce.api.services.auth.OAuthClient.startAuth
 import net.ccbluex.liquidbounce.config.ConfigSystem
+import net.ccbluex.liquidbounce.event.EventManager
+import net.ccbluex.liquidbounce.event.events.UserLoggedInEvent
+import net.ccbluex.liquidbounce.event.events.UserLoggedOutEvent
 import net.ccbluex.liquidbounce.features.command.CommandExecutor.suspendHandler
 import net.ccbluex.liquidbounce.features.command.builder.CommandBuilder
 import net.ccbluex.liquidbounce.features.cosmetic.ClientAccountManager
@@ -50,8 +53,11 @@ object CommandClientAccountSubcommand {
                 account
             }.onSuccess { account ->
                 account.userInformation?.let { info ->
-                    chat(regular("User ID: "), variable(info.userId))
-                    chat(regular("Donation Perks: "), variable(if (info.premium) "Yes" else "No"))
+                        chat(regular("Nickname: "), variable(info.nickname))
+                        chat(regular("Email: "), variable(info.email))
+                        chat(regular("User ID: "), variable(info.userId))
+                        chat(regular("Groups: "), info.groups.map(::variable).joinToText(", ".asText()))
+                        chat(regular("Premium: "), variable(if (info.premium) "Yes" else "No"))
                 }
             }.onFailure {
                 chat(markAsError("Failed to get user information: ${it.message}"))
@@ -69,6 +75,7 @@ object CommandClientAccountSubcommand {
             withContext(Dispatchers.IO) {
                 ClientAccountManager.clientAccount = EMPTY_ACCOUNT
                 ConfigSystem.store(ClientAccountManager)
+                EventManager.callEvent(UserLoggedOutEvent)
                 chat(regular("Successfully logged out."))
             }
         }.build()
@@ -84,6 +91,7 @@ object CommandClientAccountSubcommand {
             val account = startAuth { browseUrl(it) }
             ClientAccountManager.clientAccount = account
             ConfigSystem.store(ClientAccountManager)
+            EventManager.callEvent(UserLoggedInEvent)
             chat(regular("Successfully authorized client."))
         }.build()
 }
