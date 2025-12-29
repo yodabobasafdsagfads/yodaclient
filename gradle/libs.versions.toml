@@ -26,7 +26,7 @@ httpServer = "2.5.0"
 discordIpc = "4.0.0"
 semver4j = "3.1.0"
 ahocorasick = "0.6.3"
-fastutil4k = "0.2.2"
+fastutil4k = "0.2.3"
 
 # Recommended mods
 modmenu = "17.0.0-alpha.1"
